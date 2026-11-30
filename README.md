@@ -492,8 +492,8 @@ upstream error verbatim.
 
 **Opt-in Opus fallback.** When retries exhaust on a transient
 failure AND `ANTHROPIC_API_KEY` is set, bmg falls back to
-`claude-opus-4-7` for a prose-only describe. The synthesized
-report's trust fence carries `origin="claude-opus-4-7"` and the
+`claude-opus-5-5` for a prose-only describe. The synthesized
+report's trust fence carries `origin="claude-opus-5-5"` and the
 summary's first line names the swap. A daily $5 cap
 (`BMG_OPUS_FALLBACK_BUDGET_USD`) prevents runaway spend during a
 long outage; exceeded budget degrades back to deny+reason. MVP is
@@ -530,7 +530,7 @@ Environment overrides:
   `$XDG_RUNTIME_DIR/bmg` (Linux) / `~/Library/Caches/bmg` (macOS).
 - `ANTHROPIC_API_KEY` — enables Opus fallback. Off otherwise.
 - `BMG_OPUS_FALLBACK_MODEL` — Anthropic model used for fallback.
-  Default `claude-opus-4-7`.
+  Default `claude-opus-5-5`.
 - `BMG_OPUS_FALLBACK_BUDGET_USD` — daily Opus fallback cap.
   Default $5.
 

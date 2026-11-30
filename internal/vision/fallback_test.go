@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -226,5 +229,43 @@ func TestShortGeminiError_TruncatesLong(t *testing.T) {
 	}
 	if !strings.HasSuffix(got, "...") {
 		t.Errorf("truncated error should end with '...'; got %q", got)
+	}
+}
+
+func fakeAnthropic(t *testing.T, reply string, got *map[string]any) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(b, got)
+		_, _ = io.WriteString(w, reply)
+	}))
+	t.Cleanup(srv.Close)
+	old := anthropicMessagesURL
+	anthropicMessagesURL = srv.URL
+	t.Cleanup(func() { anthropicMessagesURL = old })
+}
+
+func TestCallOpus_SendsLowEffortAndReadsTextAfterThinking(t *testing.T) {
+	var got map[string]any
+	fakeAnthropic(t, `{"stop_reason":"end_turn","content":[{"type":"thinking","thinking":""},{"type":"text","text":"A red square."}],"usage":{"input_tokens":10,"output_tokens":5}}`, &got)
+	cfg := OpusFallbackConfig{APIKey: "k", Model: defaultOpusModel}
+	text, in, out, err := callOpus(context.Background(), cfg, []byte{0xff, 0xd8}, Options{})
+	if err != nil || text != "A red square." || in != 10 || out != 5 {
+		t.Fatalf("callOpus = %q %d %d %v", text, in, out, err)
+	}
+	if got["model"] != "claude-opus-5-5" {
+		t.Errorf("model = %v", got["model"])
+	}
+	if oc, _ := got["output_config"].(map[string]any); oc["effort"] != "low" {
+		t.Errorf("output_config = %v", got["output_config"])
+	}
+}
+
+func TestCallOpus_RefusalIsAnError(t *testing.T) {
+	var got map[string]any
+	fakeAnthropic(t, `{"stop_reason":"refusal","content":[],"usage":{"input_tokens":10,"output_tokens":0}}`, &got)
+	_, _, _, err := callOpus(context.Background(), OpusFallbackConfig{APIKey: "k", Model: defaultOpusModel}, []byte{1}, Options{})
+	if err == nil || !strings.Contains(err.Error(), "declined") {
+		t.Fatalf("err = %v, want a refusal error", err)
 	}
 }
