@@ -154,7 +154,7 @@ Configuration (env vars override the config file at ~/.config/bmg/api_key):
                               Gemini error surfaces as-is). See README's
                               Resilience section for the threat model.
   BMG_OPUS_FALLBACK_MODEL     Anthropic model used for fallback (default
-                              claude-opus-4-7).
+                              claude-opus-5-5).
   BMG_OPUS_FALLBACK_BUDGET_USD
                               Daily ceiling on Opus fallback spend (default
                               $5). Once exceeded, fallback stops firing

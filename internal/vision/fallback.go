@@ -46,7 +46,7 @@ type OpusFallbackConfig struct {
 	// before this feature shipped).
 	APIKey string
 	// Model is the Anthropic model name. Defaults to
-	// "claude-opus-4-7". Override via BMG_OPUS_FALLBACK_MODEL.
+	// "claude-opus-5-5". Override via BMG_OPUS_FALLBACK_MODEL.
 	Model string
 	// DailyBudgetUSD is the maximum daily spend before fallback
 	// stops firing. Default $5. Override via
@@ -57,15 +57,14 @@ type OpusFallbackConfig struct {
 	BudgetFile string
 	// InputPriceUSDPerMTok / OutputPriceUSDPerMTok are the per-
 	// million-token prices used to estimate cost from Opus's usage
-	// metadata. Defaults reflect public Opus pricing as of
-	// 2026-05: $15 input, $75 output. Update these if Anthropic's
-	// pricing moves.
+	// metadata. Defaults are Opus 5.5's list prices: $4 input,
+	// $20 output. Update these if Anthropic's pricing moves.
 	InputPriceUSDPerMTok  float64
 	OutputPriceUSDPerMTok float64
 }
 
 const (
-	defaultOpusModel       = "claude-opus-4-7"
+	defaultOpusModel       = "claude-opus-5-5"
 	defaultOpusDailyBudget = 5.0
 
 	// Pricing constants below are public per-million-token rates from
@@ -78,23 +77,26 @@ const (
 	// just the $/day number drifts. Re-check + update when bumping
 	// Opus model versions or quarterly, whichever comes first.
 	//
-	// Last verified: 2026-05. Source page:
-	//   https://www.anthropic.com/pricing
-	defaultOpusInputPrice  = 15.0 // $/Mtok input
-	defaultOpusOutputPrice = 75.0 // $/Mtok output
+	// Source: the claude-api skill's model table (Opus 5.5).
+	defaultOpusInputPrice  = 4.0  // $/Mtok input
+	defaultOpusOutputPrice = 20.0 // $/Mtok output
 
-	anthropicMessagesURL    = "https://api.anthropic.com/v1/messages"
-	anthropicVersion        = "2023-06-01"
-	opusFallbackMaxTokens   = 1024
+	anthropicVersion = "2023-06-01"
+	// Opus 5.5 always thinks, and thinking draws on max_tokens, so the
+	// cap leaves about 4K for thinking on top of the 4-8 sentence answer.
+	opusFallbackMaxTokens   = 6144
 	opusFallbackHTTPTimeout = 60 * time.Second
 	// opusResponseSizeCap caps the bytes we'll read from the Anthropic
-	// response. A correct response for opusFallbackMaxTokens=1024 is
-	// well under 10 KB; we allow 2 MiB so error envelopes, retry-after
+	// response. A correct response for opusFallbackMaxTokens is
+	// well under 64 KB; we allow 2 MiB so error envelopes, retry-after
 	// HTML pages, and future schema growth all fit, but a hung or
 	// malicious peer can't stream gigabytes into the hook child's
 	// memory.
 	opusResponseSizeCap = 2 << 20 // 2 MiB
 )
+
+// anthropicMessagesURL is a variable so tests can point callOpus at an httptest server.
+var anthropicMessagesURL = "https://api.anthropic.com/v1/messages"
 
 func loadOpusFallbackConfig() OpusFallbackConfig {
 	cfg := OpusFallbackConfig{
@@ -269,6 +271,9 @@ func callOpus(ctx context.Context, cfg OpusFallbackConfig, imgBytes []byte, opts
 	body := map[string]any{
 		"model":      cfg.Model,
 		"max_tokens": opusFallbackMaxTokens,
+		// A prose description needs little deliberation; low effort keeps
+		// thinking short, so the reply is fast and cheap.
+		"output_config": map[string]any{"effort": "low"},
 		"messages": []any{
 			map[string]any{
 				"role": "user",
@@ -324,7 +329,8 @@ func callOpus(ctx context.Context, cfg OpusFallbackConfig, imgBytes []byte, opts
 	}
 
 	var parsed struct {
-		Content []struct {
+		StopReason string `json:"stop_reason"`
+		Content    []struct {
 			Type string `json:"type"`
 			Text string `json:"text"`
 		} `json:"content"`
@@ -335,6 +341,11 @@ func callOpus(ctx context.Context, cfg OpusFallbackConfig, imgBytes []byte, opts
 	}
 	if err := json.Unmarshal(respBody, &parsed); err != nil {
 		return "", 0, 0, fmt.Errorf("parse response: %w (head=%q)", err, head(string(respBody), 200))
+	}
+	if parsed.StopReason == "refusal" {
+		// Safety classifiers decline with HTTP 200; the same image gets the
+		// same answer, so surface it rather than bill a retry.
+		return "", parsed.Usage.InputTokens, parsed.Usage.OutputTokens, fmt.Errorf("opus declined the image (stop_reason refusal)")
 	}
 	for _, c := range parsed.Content {
 		if c.Type == "text" {
