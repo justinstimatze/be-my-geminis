@@ -2,7 +2,7 @@
 tmp HOME: /tmp/bmg-pressure.UnkBnC
 
 (1) bmg init --project --enable-mcp
-      bmg init (binary: /home/gas6amus/.local/bin/bmg)
+      bmg init (binary: /home/user/.local/bin/bmg)
         hooks target:  /tmp/bmg-pressure.UnkBnC/.claude/settings.json
         settings.json: bmg PreToolUse:Read + SessionStart hooks installed
         hooks backup:  /tmp/bmg-pressure.UnkBnC/.claude/settings.json.bmg-backup-20260519-175515

@@ -1,6 +1,6 @@
 === Pressure test 7: real-image variety corpus ===
 
-corpus: 10 images in /home/gas6amus/Documents/be-my-geminis/pressure_test/fixtures/corpus
+corpus: 10 images in /home/user/Documents/be-my-geminis/pressure_test/fixtures/corpus
 
   PASS  tiny_50x50.png                 (      467B) — The image displays a dark blue background with a single word, "tiny," rendered in a lighter shade of
   PASS  normal_640x480.jpg             (     5701B) — The image displays a solid blue background, serving as a canvas for a single textual element located
