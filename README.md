@@ -5,6 +5,19 @@
 [![go version](https://img.shields.io/github/go-mod/go-version/justinstimatze/be-my-geminis)](go.mod)
 [![license](https://img.shields.io/github/license/justinstimatze/be-my-geminis)](LICENSE)
 
+> **Archived 2026-12-14.** Claude now reads images about as well as bmg does.
+> On the nine synthetic cases in `benchmark/`, Claude Opus 5.5 reading the
+> image directly and bmg on `gemini-4-carbon` each got eight right, and both
+> missed the same flowchart edge (`audit` to `approve`). Opus answered in 2–12 s
+> per image and bmg in 13–86 s. The two cases this README lists as losses for bmg
+> now pass on both. The session crash bmg was built around did not reproduce in
+> Claude Code 2.1.347: a transparent PNG and a 5000×3000 PNG read normally, and
+> a truncated PNG returned an error without breaking the session. Google retired
+> bmg's default models, `gemini-2.5-pro` and `gemini-2.5-flash`, on 2026-12-01
+> and reroutes requests for them to newer models. For video, see
+> [claude-video-vision](https://github.com/jordanrendric/claude-video-vision).
+> The rest of this README describes bmg as it was.
+
 bmg is what happens when Claude Code tries to Read a PNG with
 transparency and your session permanently breaks. (It's also what
 happens after that, when you decide the problem was actually never
